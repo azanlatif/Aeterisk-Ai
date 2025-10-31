@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
 import { Icons } from '@/components/icons';
