@@ -25,13 +25,6 @@ export async function generateAiResponse(input: GenerateAiResponseInput): Promis
   return generateAiResponseFlow(input);
 }
 
-const generateAiResponsePrompt = ai.definePrompt({
-  name: 'generateAiResponsePrompt',
-  input: {schema: GenerateAiResponseInputSchema},
-  output: {schema: GenerateAiResponseOutputSchema},
-  prompt: `{{prompt}}`,
-});
-
 const generateAiResponseFlow = ai.defineFlow(
   {
     name: 'generateAiResponseFlow',
@@ -39,7 +32,9 @@ const generateAiResponseFlow = ai.defineFlow(
     outputSchema: GenerateAiResponseOutputSchema,
   },
   async input => {
-    const {output} = await generateAiResponsePrompt(input);
-    return output!;
+    const {text} = await ai.generate({
+      prompt: input.prompt,
+    });
+    return {response: text};
   }
 );
