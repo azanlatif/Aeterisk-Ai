@@ -27,13 +27,21 @@ const TypingEffect = memo(({ text, onAnimationComplete }: { text: string; onAnim
 });
 TypingEffect.displayName = 'TypingEffect';
 
-export function ChatItem({ message }: { message: Message }) {
+export function ChatItem({ message, isLast, isLoading }: { message: Message; isLast: boolean; isLoading: boolean; }) {
   const isAi = message.role === 'ai';
-  const [isTyping, setIsTyping] = useState(isAi);
+  // Start typing animation only for the last AI message when loading
+  const [isTyping, setIsTyping] = useState(isAi && isLast && isLoading);
 
   const handleAnimationComplete = () => {
     setIsTyping(false);
   };
+  
+  useEffect(() => {
+    // If this is the last AI message and we are loading, start typing.
+    if (isAi && isLast && isLoading) {
+      setIsTyping(true);
+    }
+  }, [isAi, isLast, isLoading]);
 
   return (
     <div className={cn('flex items-start gap-4', isAi ? 'justify-start' : 'justify-end')}>

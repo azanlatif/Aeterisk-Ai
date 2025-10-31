@@ -64,19 +64,24 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const messages = useMemo(() => activeSession?.messages ?? [], [activeSession]);
 
-  const updateSession = useCallback((sessionId: string, updatedMessages: Message[]) => {
+  const updateSession = useCallback((sessionId: string, updater: (messages: Message[]) => Message[]) => {
     setSessions(prev =>
-      prev.map(s =>
-        s.id === sessionId ? { ...s, messages: updatedMessages, title: updatedMessages.length > 0 ? updatedMessages[0].content.substring(0, 30) : 'New Chat' } : s
-      )
+      prev.map(s => {
+        if (s.id === sessionId) {
+          const newMessages = updater(s.messages);
+          const newTitle = newMessages.length > 1 ? newMessages[0].content.substring(0, 30) : s.title;
+          return { ...s, messages: newMessages, title: newTitle };
+        }
+        return s;
+      })
     );
   }, []);
 
   const append = useCallback(async (message: Message) => {
     if (isLoading) return;
-
+    setIsLoading(true);
+    
     let currentSessionId = activeSessionId;
-    let currentMessages: Message[];
 
     if (!currentSessionId) {
       const newSession: ChatSession = {
@@ -87,19 +92,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       };
       setSessions(prev => [...prev, newSession]);
       currentSessionId = newSession.id;
-      currentMessages = newSession.messages;
       router.push(`/chat/${currentSessionId}`);
     } else {
-      currentMessages = [...(activeSession?.messages ?? []), message];
-      updateSession(currentSessionId, currentMessages);
+      updateSession(currentSessionId, (currentMessages) => [...currentMessages, message]);
     }
     
-    setIsLoading(true);
-
     try {
       const aiResponse = await generateAiResponse({ prompt: message.content });
       const aiMessage: Message = { role: 'ai', content: aiResponse.response };
-      updateSession(currentSessionId, [...currentMessages, aiMessage]);
+      updateSession(currentSessionId, (currentMessages) => [...currentMessages, aiMessage]);
     } catch (error) {
       console.error('Error generating AI response:', error);
       toast({
@@ -108,11 +109,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         variant: 'destructive',
       });
       // Rollback user message on error
-       updateSession(currentSessionId, currentMessages.slice(0, -1));
+       updateSession(currentSessionId, (currentMessages) => currentMessages.slice(0, -1));
     } finally {
       setIsLoading(false);
     }
-  }, [activeSession, activeSessionId, isLoading, router, toast, updateSession]);
+  }, [activeSessionId, isLoading, router, toast, updateSession]);
 
   const clear = useCallback(() => {
     setSessions([]);
