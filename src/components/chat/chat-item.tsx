@@ -1,34 +1,39 @@
 'use client';
 
-import * as React from 'react';
 import { cn } from '@/lib/utils';
 import type { Message } from '@/lib/types';
 import { Icons } from '@/components/icons';
-import { memo } from 'react';
+import { memo, useState, useEffect } from 'react';
 
-const TypingEffect = memo(({ text }: { text: string }) => {
-    const [displayedText, setDisplayedText] = React.useState('');
-  
-    React.useEffect(() => {
-      if (text) {
-        let i = 0;
-        const intervalId = setInterval(() => {
-          setDisplayedText(text.slice(0, i + 1));
-          i++;
-          if (i >= text.length) {
-            clearInterval(intervalId);
-          }
-        }, 20); // Adjust typing speed here
-        return () => clearInterval(intervalId);
-      }
-    }, [text]);
-  
-    return <p className="whitespace-pre-wrap">{displayedText}</p>;
-  });
+const TypingEffect = memo(({ text, onAnimationComplete }: { text: string; onAnimationComplete: () => void }) => {
+  const [displayedText, setDisplayedText] = useState('');
+
+  useEffect(() => {
+    if (text) {
+      let i = 0;
+      const intervalId = setInterval(() => {
+        setDisplayedText(text.slice(0, i + 1));
+        i++;
+        if (i > text.length) {
+          clearInterval(intervalId);
+          onAnimationComplete();
+        }
+      }, 20);
+      return () => clearInterval(intervalId);
+    }
+  }, [text, onAnimationComplete]);
+
+  return <p className="whitespace-pre-wrap">{displayedText}</p>;
+});
 TypingEffect.displayName = 'TypingEffect';
 
 export function ChatItem({ message }: { message: Message }) {
   const isAi = message.role === 'ai';
+  const [isTyping, setIsTyping] = useState(isAi);
+
+  const handleAnimationComplete = () => {
+    setIsTyping(false);
+  };
 
   return (
     <div className={cn('flex items-start gap-4', isAi ? 'justify-start' : 'justify-end')}>
@@ -45,7 +50,11 @@ export function ChatItem({ message }: { message: Message }) {
             : 'bg-primary text-primary-foreground'
         )}
       >
-        {isAi ? <TypingEffect text={message.content} /> : <p>{message.content}</p>}
+        {isAi && isTyping ? (
+          <TypingEffect text={message.content} onAnimationComplete={handleAnimationComplete} />
+        ) : (
+          <p className="whitespace-pre-wrap">{message.content}</p>
+        )}
       </div>
       {!isAi && (
         <span className="flex-shrink-0">
