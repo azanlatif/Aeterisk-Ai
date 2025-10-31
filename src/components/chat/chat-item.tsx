@@ -14,7 +14,7 @@ const TypingEffect = memo(({ text, onAnimationComplete }: { text: string; onAnim
       const intervalId = setInterval(() => {
         setDisplayedText(text.slice(0, i + 1));
         i++;
-        if (i > text.length) {
+        if (i >= text.length) {
           clearInterval(intervalId);
           onAnimationComplete();
         }
@@ -29,20 +29,23 @@ TypingEffect.displayName = 'TypingEffect';
 
 export function ChatItem({ message, isLast, isLoading }: { message: Message; isLast: boolean; isLoading: boolean; }) {
   const isAi = message.role === 'ai';
-  // Start typing animation only for the last AI message when loading
-  const [isTyping, setIsTyping] = useState(isAi && isLast && isLoading);
+  // Typing animation is only for the last AI message when loading.
+  const [isTyping, setIsTyping] = useState(() => isAi && isLast && isLoading);
+
+  useEffect(() => {
+    // Only start typing if it's the last AI message and we are in a loading state.
+    if (isAi && isLast && isLoading) {
+      setIsTyping(true);
+    } else if (!isLoading) {
+      // If loading is finished, stop typing.
+      setIsTyping(false);
+    }
+  }, [isAi, isLast, isLoading]);
 
   const handleAnimationComplete = () => {
     setIsTyping(false);
   };
   
-  useEffect(() => {
-    // If this is the last AI message and we are loading, start typing.
-    if (isAi && isLast && isLoading) {
-      setIsTyping(true);
-    }
-  }, [isAi, isLast, isLoading]);
-
   return (
     <div className={cn('flex items-start gap-4', isAi ? 'justify-start' : 'justify-end')}>
       {isAi && (
@@ -58,7 +61,7 @@ export function ChatItem({ message, isLast, isLoading }: { message: Message; isL
             : 'bg-primary text-primary-foreground'
         )}
       >
-        {isAi && isTyping ? (
+        {isTyping ? (
           <TypingEffect text={message.content} onAnimationComplete={handleAnimationComplete} />
         ) : (
           <p className="whitespace-pre-wrap">{message.content}</p>

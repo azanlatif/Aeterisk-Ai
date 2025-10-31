@@ -64,16 +64,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const messages = useMemo(() => activeSession?.messages ?? [], [activeSession]);
 
-  const updateSession = useCallback((sessionId: string, updater: (messages: Message[]) => Message[]) => {
+  const updateSession = useCallback((sessionId: string, updater: (session: ChatSession) => ChatSession) => {
     setSessions(prev =>
-      prev.map(s => {
-        if (s.id === sessionId) {
-          const newMessages = updater(s.messages);
-          const newTitle = newMessages.length > 1 ? newMessages[0].content.substring(0, 30) : s.title;
-          return { ...s, messages: newMessages, title: newTitle };
-        }
-        return s;
-      })
+      prev.map(s => (s.id === sessionId ? updater(s) : s))
     );
   }, []);
 
@@ -83,6 +76,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     
     let currentSessionId = activeSessionId;
 
+    // Create a new session if one doesn't exist
     if (!currentSessionId) {
       const newSession: ChatSession = {
         id: Date.now().toString(),
@@ -92,15 +86,27 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       };
       setSessions(prev => [...prev, newSession]);
       currentSessionId = newSession.id;
+      // Navigate to the new chat page, which will set the activeSessionId
       router.push(`/chat/${currentSessionId}`);
     } else {
-      updateSession(currentSessionId, (currentMessages) => [...currentMessages, message]);
+      // Add user message to the existing session
+       updateSession(currentSessionId, (session) => ({
+        ...session,
+        messages: [...session.messages, message],
+      }));
     }
     
     try {
       const aiResponse = await generateAiResponse({ prompt: message.content });
       const aiMessage: Message = { role: 'ai', content: aiResponse.response };
-      updateSession(currentSessionId, (currentMessages) => [...currentMessages, aiMessage]);
+      
+      // Add AI response and update title if it's the first response
+      updateSession(currentSessionId, (session) => {
+        const newMessages = [...session.messages, aiMessage];
+        const newTitle = newMessages.length > 1 ? session.title : message.content.substring(0, 30);
+        return { ...session, messages: newMessages, title: newTitle };
+      });
+
     } catch (error) {
       console.error('Error generating AI response:', error);
       toast({
@@ -109,7 +115,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         variant: 'destructive',
       });
       // Rollback user message on error
-       updateSession(currentSessionId, (currentMessages) => currentMessages.slice(0, -1));
+      updateSession(currentSessionId, (session) => ({
+        ...session,
+        messages: session.messages.slice(0, -1),
+      }));
     } finally {
       setIsLoading(false);
     }
